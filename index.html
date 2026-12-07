@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Peminjaman Barcode - ITB Nobel Indonesia</title>
+  <!-- Library Scanner & Generator QR Code -->
+  <script src="https://unpkg.com"></script>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+    body { margin: 0; background: #f4f6f9; color: #222; }
+    header { background: #b71c1c; color: #fff; padding: 16px 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    header h1 { margin: 0; font-size: 18px; }
+    .nav-tabs { display: flex; gap: 8px; }
+    .nav-tabs button { background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .nav-tabs button.active { background: #fff; color: #b71c1c; }
+    .container { max-width: 960px; margin: 20px auto; padding: 0 15px; }
+    .card { background: #fff; padding: 20px; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 20px; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    h2 { margin-top: 0; color: #b71c1c; font-size: 18px; border-bottom: 2px solid #f0f0f0; padding-bottom: 8px; }
+    label { display: block; font-weight: 600; margin-top: 12px; font-size: 14px; }
+    input, select, textarea { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+    .btn { background: #b71c1c; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; margin-top: 14px; }
+    .btn:hover { background: #961616; }
+    .btn-dark { background: #333; font-size: 12px; padding: 7px 12px; margin: 4px 4px 0 0; }
+    .btn-green { background: #2e7d32; font-size: 12px; padding: 6px 10px; margin-top: 6px; }
+    .btn-red { background: #c62828; font-size: 12px; padding: 6px 10px; margin-top: 6px; }
+    .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-top: 16px; }
+    .qr-box { border: 1px dashed #aaa; border-radius: 8px; padding: 15px; text-align: center; background: #fafafa; }
+    .qr-canvas { display: flex; justify-content: center; margin-bottom: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 10px; }
+    th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+    th { background: #f5f5f5; }
+    .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+    .Menunggu { background: #fff3cd; color: #856404; }
+    .Disetujui { background: #d4edda; color: #155724; }
+    .Ditolak { background: #f8d7da; color: #721c24; }
+    .Selesai { background: #e2e3e5; color: #383d41; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>ITB NOBEL INDONESIA — Sistem Peminjaman Fasilitas (Barcode)</h1>
+  <div class="nav-tabs">
+    <button class="active" onclick="bukaTab('peminjam', this)">1. Peminjam (Scan & Ajukan)</button>
+    <button onclick="bukaTab('admin', this)">2. Admin Sarpras</button>
+    <button onclick="bukaTab('barcode', this)">3. Stiker & Download Barcode</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- TAB 1: PEMINJAM -->
+  <div id="peminjam" class="tab-content active">
+    <div class="card">
+      <h2>Scan Barcode Ruangan / Fasilitas</h2>
+      <p style="font-size:14px; color:#555;">Gunakan kamera / pilih gambar QR untuk memindai, atau klik tombol simulasi stiker di bawah:</p>
+      <div id="reader" style="max-width: 400px; margin-bottom: 12px;"></div>
+      <div id="tombol-simulasi"></div>
+    </div>
+
+    <div class="card">
+      <h2>Formulir Pengajuan Peminjaman</h2>
+      <label>Kode Barcode Fasilitas (Otomatis Terisi Saat Scan)</label>
+      <input type="text" id="input-kode" placeholder="Contoh: NOBEL-AULA-01" readonly style="background:#f9f9f9;">
+      <div id="nama-terdeteksi" style="color:#2e7d32; font-weight:bold; font-size:13px; margin-top:4px;"></div>
+
+      <label>NIM / NIP Peminjam</label>
+      <input type="text" id="input-nim" placeholder="Contoh: 202426009">
+
+      <label>Nama Lengkap Peminjam</label>
+      <input type="text" id="input-nama" placeholder="Contoh: Jelita Gustia Jafar">
+
+      <label>Waktu Mulai Pakai</label>
+      <input type="datetime-local" id="input-mulai">
+
+      <label>Waktu Selesai Pakai</label>
+      <input type="datetime-local" id="input-selesai">
+
+      <label>Keperluan Kegiatan</label>
+      <textarea id="input-keperluan" rows="2" placeholder="Contoh: Praktikum Teknik Industri / Rapat Himpunan"></textarea>
+
+      <button class="btn" onclick="ajukanPeminjaman()">Cek Jadwal & Ajukan Peminjaman</button>
+    </div>
+
+    <div class="card">
+      <h2>Riwayat & Tiket QR Peminjaman</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Peminjam</th>
+            <th>Fasilitas</th>
+            <th>Jadwal Pakai</th>
+            <th>Status</th>
+            <th>Tiket QR / Check-out</th>
+          </tr>
+        </thead>
+        <tbody id="tabel-peminjam"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 2: ADMIN SARPRAS -->
+  <div id="admin" class="tab-content">
+    <div class="card">
+      <h2>Verifikasi Pengajuan Masuk (Admin Sarpras)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Peminjam</th>
+            <th>Fasilitas</th>
+            <th>Jadwal</th>
+            <th>Keperluan</th>
+            <th>Status</th>
+            <th>Keputusan Admin</th>
+          </tr>
+        </thead>
+        <tbody id="tabel-admin"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 3: CETAK & DOWNLOAD BARCODE UNTUK WORD -->
+  <div id="barcode" class="tab-content">
+    <div class="card">
+      <h2>Tambah & Unduh Stiker Barcode (Untuk Lampiran Word / Cetak)</h2>
+      <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap:10px;">
+        <input type="text" id="fas-kode" placeholder="Kode Unik (ex: NOBEL-R101)">
+        <input type="text" id="fas-nama" placeholder="Nama Ruangan / Alat">
+        <input type="text" id="fas-lokasi" placeholder="Lokasi Gedung / Lantai">
+      </div>
+      <button class="btn" onclick="tambahFasilitas()">+ Buat Barcode Baru</button>
+
+      <div class="qr-grid" id="daftar-qr"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // Data Awal Ruangan & Fasilitas ITB Nobel Indonesia
+  let fasilitasList = JSON.parse(localStorage.getItem('nobel_fasilitas')) || [
+    { kode: 'NOBEL-AULA-01', nama: 'Aula Utama ITB Nobel', lokasi: 'Gedung Utama Lt. 3' },
+    { kode: 'NOBEL-LABTI-02', nama: 'Lab Teknik Industri', lokasi: 'Gedung B Lt. 2' },
+    { kode: 'NOBEL-PRJ-01', nama: 'Proyektor Epson EB-X500', lokasi: 'Ruang Sarpras Lt. 1' },
+    { kode: 'NOBEL-SND-01', nama: 'Sound System Portable', lokasi: 'Ruang Sarpras Lt. 1' }
+  ];
+
+  let peminjamanList = JSON.parse(localStorage.getItem('nobel_peminjaman')) || [];
+
+  function simpanData() {
+    localStorage.setItem('nobel_fasilitas', JSON.stringify(fasilitasList));
+    localStorage.setItem('nobel_peminjaman', JSON.stringify(peminjamanList));
+  }
+
+  function bukaTab(tabId, btn) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.nav-tabs button').forEach(el => el.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    btn.classList.add('active');
+    renderSemua();
+  }
+
+  function pilihFasilitas(kode) {
+    const f = fasilitasList.find(item => item.kode === kode);
+    document.getElementById('input-kode').value = kode;
+    document.getElementById('nama-terdeteksi').innerText = f
+      ? `Terdeteksi: ${f.nama} (${f.lokasi})`
+      : `Kode Terbaca: ${kode}`;
+  }
+
+  function ajukanPeminjaman() {
+    const kode = document.getElementById('input-kode').value.trim();
+    const nim = document.getElementById('input-nim').value.trim();
+    const nama = document.getElementById('input-nama').value.trim();
+    const mulai = document.getElementById('input-mulai').value;
+    const selesai = document.getElementById('input-selesai').value;
+    const keperluan = document.getElementById('input-keperluan').value.trim();
+
+    if (!kode || !nim || !nama || !mulai || !selesai || !keperluan) {
+      alert('Harap scan barcode fasilitas dan lengkapi semua kolom formulir!');
+      return;
+    }
+
+    // Cek bentrok jadwal otomatis
+    const bentrok = peminjamanList.some(p =>
+      p.kode === kode &&
+      (p.status === 'Menunggu' || p.status === 'Disetujui') &&
+      (mulai < p.selesai && selesai > p.mulai)
+    );
+
+    if (bentrok) {
+      alert('JADWAL BENTROK! Ruangan/fasilitas ini sudah dipesan pada jam tersebut. Silakan pilih waktu lain.');
+      return;
+    }
+
+    const fas = fasilitasList.find(f => f.kode === kode);
+    peminjamanList.unshift({
+      id: Date.now(),
+      kode: kode,
+      namaFasilitas: fas ? fas.nama : kode,
+      nim: nim,
+      nama: nama,
+      mulai: mulai.replace('T', ' '),
+      selesai: selesai.replace('T', ' '),
+      keperluan: keperluan,
+      status: 'Menunggu',
+      tiket: ''
+    });
+
+    simpanData();
+    alert('Pengajuan berhasil dikirim! Silakan cek status di tab Admin Sarpras.');
+    document.getElementById('input-keperluan').value = '';
+    renderSemua();
+  }
+
+  function prosesAdmin(id, keputusan) {
+    const item = peminjamanList.find(p => p.id === id);
+    if (!item) return;
+    if (keputusan === 'Disetujui') {
+      item.status = 'Disetujui';
+      item.tiket = 'TIKET-' + item.kode + '-' + Math.floor(100 + Math.random() * 900);
+    } else {
+      item.status = 'Ditolak';
+    }
+    simpanData();
+    renderSemua();
+  }
+
+  function checkoutFasilitas(id) {
+    const item = peminjamanList.find(p => p.id === id);
+    if (!item) return;
+    item.status = 'Selesai';
+    simpanData();
